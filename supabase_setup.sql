@@ -44,21 +44,24 @@ DECLARE
   rand_str TEXT;
   is_unique BOOLEAN := FALSE;
 BEGIN
-  today_str := to_char(CURRENT_DATE, 'YYYYMMDD');
-  
-  WHILE NOT is_unique LOOP
-    -- Generates 4 random uppercase alphanumeric characters (excluding confusing characters like O, 0, I, 1)
-    SELECT array_to_string(array(
-      SELECT substring('ABCDEFGHJKLMNPQRSTUVWXYZ23456789' FROM floor(random() * 32 + 1)::int FOR 1)
-      FROM generate_series(1, 4)
-    ), '') INTO rand_str;
+  -- Only generate if reference_number is not provided by the client
+  IF NEW.reference_number IS NULL OR NEW.reference_number = '' THEN
+    today_str := to_char(CURRENT_DATE, 'YYYYMMDD');
     
-    NEW.reference_number := 'SG-' || today_str || '-' || rand_str;
-    
-    SELECT NOT EXISTS (
-      SELECT 1 FROM public.reports WHERE reference_number = NEW.reference_number
-    ) INTO is_unique;
-  END LOOP;
+    WHILE NOT is_unique LOOP
+      -- Generates 4 random uppercase alphanumeric characters (excluding confusing characters like O, 0, I, 1)
+      SELECT array_to_string(array(
+        SELECT substring('ABCDEFGHJKLMNPQRSTUVWXYZ23456789' FROM floor(random() * 32 + 1)::int FOR 1)
+        FROM generate_series(1, 4)
+      ), '') INTO rand_str;
+      
+      NEW.reference_number := 'SG-' || today_str || '-' || rand_str;
+      
+      SELECT NOT EXISTS (
+        SELECT 1 FROM public.reports WHERE reference_number = NEW.reference_number
+      ) INTO is_unique;
+    END LOOP;
+  END IF;
   
   RETURN NEW;
 END;

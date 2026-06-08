@@ -103,11 +103,32 @@ export const ReportForm: React.FC = () => {
         photoUrl = urlData.publicUrl;
       }
 
+      // Helper to generate reference number: SG-YYYYMMDD-XXXX
+      const generateRefNumber = () => {
+        const today = new Date();
+        const year = today.getFullYear();
+        const month = String(today.getMonth() + 1).padStart(2, '0');
+        const day = String(today.getDate()).padStart(2, '0');
+        const dateStr = `${year}${month}${day}`;
+        
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let randStr = '';
+        for (let i = 0; i < 4; i++) {
+          randStr += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        
+        return `SG-${dateStr}-${randStr}`;
+      };
+
       // 2. Insert report row
-      const { data: reportData, error: dbError } = await supabase
+      const referenceNumber = generateRefNumber();
+      const submissionTime = new Date().toISOString();
+
+      const { error: dbError } = await supabase
         .from('reports')
         .insert([
           {
+            reference_number: referenceNumber,
             name: name.trim() || null,
             company: company.trim(),
             report_type: reportType,
@@ -115,23 +136,21 @@ export const ReportForm: React.FC = () => {
             severity,
             photo_url: photoUrl,
             status: 'SUBMITTED',
+            created_at: submissionTime,
+            updated_at: submissionTime,
           },
-        ])
-        .select('reference_number, created_at')
-        .single();
+        ]);
 
       if (dbError) {
         throw dbError;
       }
 
       // 3. Navigate to success page
-      if (reportData) {
-        const queryParams = new URLSearchParams({
-          ref: reportData.reference_number,
-          time: new Date(reportData.created_at).getTime().toString(),
-        });
-        navigate(`/success?${queryParams.toString()}`);
-      }
+      const queryParams = new URLSearchParams({
+        ref: referenceNumber,
+        time: new Date(submissionTime).getTime().toString(),
+      });
+      navigate(`/success?${queryParams.toString()}`);
     } catch (err: any) {
       console.error('Submission error:', err);
       setError(err.message || 'An error occurred during submission. Please try again.');
